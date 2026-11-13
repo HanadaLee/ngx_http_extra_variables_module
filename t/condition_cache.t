@@ -17,6 +17,9 @@ use Test::Nginx qw/ :DEFAULT /;
 select STDERR; $| = 1;
 select STDOUT; $| = 1;
 
+plan skip_all => 'requires conditional core upstream configuration'
+	unless $ENV{TEST_NGINX_UPSTREAM_EXPR};
+
 my $t = Test::Nginx->new()->has(qw/http proxy cache ngx_expr_module
 	ngx_http_extra_variables_module/)->plan(12);
 

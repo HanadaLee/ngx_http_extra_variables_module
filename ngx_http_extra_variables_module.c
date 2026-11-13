@@ -19,7 +19,7 @@
 #define NGX_HTTP_EXTRA_VARIABLE_SUBREQUEST_COUNT                          1
 
 #define NGX_HTTP_EXTRA_VARIABLE_REQUEST_CREATED_MSEC                      2
-#if (NGX_RESTY_EXT)
+#if (NGX_HTTP_REQUEST_TIMING)
 #define NGX_HTTP_EXTRA_VARIABLE_RESPONSE_HEADER_SENT_MSEC                 3
 
 #define NGX_HTTP_EXTRA_VARIABLE_REQUEST_HANDlING_TIME                     4
@@ -27,7 +27,9 @@
 
 #define NGX_HTTP_EXTRA_VARIABLE_REQUEST_HEADER_LENGTH                     6
 #define NGX_HTTP_EXTRA_VARIABLE_REQUEST_BODY_LENGTH                       7
+#endif
 
+#if (NGX_HTTP_UPSTREAM_TIMING)
 #define NGX_HTTP_EXTRA_VARIABLE_UPSTREAM_START_MSEC                       10
 #if (NGX_HTTP_SSL)
 #define NGX_HTTP_EXTRA_VARIABLE_UPSTREAM_SSL_START_MSEC                   11
@@ -39,7 +41,7 @@
 #endif
 
 #define NGX_HTTP_EXTRA_VARIABLE_UPSTREAM_CONNECT_TIME                     20
-#if (NGX_RESTY_EXT)
+#if (NGX_HTTP_UPSTREAM_TIMING)
 #define NGX_HTTP_EXTRA_VARIABLE_UPSTREAM_TRANSPORT_CONNECT_TIME           21
 #if (NGX_HTTP_SSL)
 #define NGX_HTTP_EXTRA_VARIABLE_UPSTREAM_SSL_TIME                         22
@@ -105,7 +107,7 @@ static ngx_int_t ngx_http_extra_variable_connection_established_msec(
     ngx_http_request_t *r, ngx_http_variable_value_t *v, uintptr_t data);
 static ngx_int_t ngx_http_extra_variable_request_msec(ngx_http_request_t *r,
     ngx_http_variable_value_t *v, uintptr_t data);
-#if (NGX_RESTY_EXT)
+#if (NGX_HTTP_REQUEST_TIMING)
 static ngx_int_t ngx_http_extra_variable_request_time(ngx_http_request_t *r,
     ngx_http_variable_value_t *v, uintptr_t data);
 static ngx_int_t ngx_http_extra_variable_request_length(ngx_http_request_t *r,
@@ -129,7 +131,7 @@ static ngx_int_t ngx_http_extra_variable_upstream_status(ngx_http_request_t *r,
     ngx_http_variable_value_t *v, uintptr_t data);
 static ngx_int_t ngx_http_extra_variable_upstream_tries(ngx_http_request_t *r,
     ngx_http_variable_value_t *v, uintptr_t data);
-#if (NGX_RESTY_EXT)
+#if (NGX_HTTP_UPSTREAM_TIMING)
 static ngx_int_t ngx_http_extra_variable_upstream_multi_msec(
     ngx_http_request_t *r, ngx_http_variable_value_t *v, uintptr_t data);
 static ngx_int_t ngx_http_extra_variable_upstream_single_msec(
@@ -320,7 +322,7 @@ static ngx_http_variable_t  ngx_http_extra_variables[] = {
       NGX_HTTP_EXTRA_VARIABLE_REQUEST_CREATED_MSEC,
       NGX_HTTP_VAR_NOCACHEABLE, 0 },
 
-#if (NGX_RESTY_EXT)
+#if (NGX_HTTP_REQUEST_TIMING)
     { ngx_string("response_header_sent_msec"), NULL,
       ngx_http_extra_variable_request_msec,
       NGX_HTTP_EXTRA_VARIABLE_RESPONSE_HEADER_SENT_MSEC,
@@ -379,7 +381,7 @@ static ngx_http_variable_t  ngx_http_extra_variables[] = {
       ngx_http_extra_variable_upstream_tries,
       0, NGX_HTTP_VAR_NOCACHEABLE, 0 },
 
-#if (NGX_RESTY_EXT)
+#if (NGX_HTTP_UPSTREAM_TIMING)
     { ngx_string("upstream_start_msec"), NULL,
       ngx_http_extra_variable_upstream_multi_msec,
       NGX_HTTP_EXTRA_VARIABLE_UPSTREAM_START_MSEC,
@@ -456,7 +458,7 @@ static ngx_http_variable_t  ngx_http_extra_variables[] = {
       NGX_HTTP_EXTRA_VARIABLE_UPSTREAM_CONNECT_TIME,
       NGX_HTTP_VAR_NOCACHEABLE, 0 },
 
-#if (NGX_RESTY_EXT)
+#if (NGX_HTTP_UPSTREAM_TIMING)
     { ngx_string("upstream_transport_connect_time"), NULL,
       ngx_http_extra_variable_upstream_multi_time,
       NGX_HTTP_EXTRA_VARIABLE_UPSTREAM_TRANSPORT_CONNECT_TIME,
@@ -1253,7 +1255,7 @@ ngx_http_extra_variable_request_msec(ngx_http_request_t *r,
         v->len = ngx_sprintf(p, "%T.%03M", r->start_sec, r->start_msec) - p;
         break;
 
-#if (NGX_RESTY_EXT)
+#if (NGX_HTTP_REQUEST_TIMING)
     case NGX_HTTP_EXTRA_VARIABLE_RESPONSE_HEADER_SENT_MSEC:
         if (!r->header_sent_sec || !r->header_sent_msec) {
             v->not_found = 1;
@@ -1279,7 +1281,7 @@ ngx_http_extra_variable_request_msec(ngx_http_request_t *r,
 }
 
 
-#if (NGX_RESTY_EXT)
+#if (NGX_HTTP_REQUEST_TIMING)
 
 static ngx_int_t
 ngx_http_extra_variable_request_time(ngx_http_request_t *r,
@@ -1637,7 +1639,8 @@ ngx_http_extra_variable_upstream_status(ngx_http_request_t *r,
 }
 
 
-#if (NGX_RESTY_EXT)
+#if (NGX_HTTP_UPSTREAM_TIMING)
+
 static ngx_int_t
 ngx_http_extra_variable_upstream_multi_msec(ngx_http_request_t *r,
     ngx_http_variable_value_t *v, uintptr_t data)
@@ -2005,7 +2008,7 @@ ngx_http_extra_variable_upstream_single_time(ngx_http_request_t *r,
         ms = state->connect_time;
         break;
 
-#if (NGX_RESTY_EXT)
+#if (NGX_HTTP_UPSTREAM_TIMING)
 #if (NGX_HTTP_SSL)
     case NGX_HTTP_EXTRA_VARIABLE_UPSTREAM_TRANSPORT_CONNECT_TIME:
         if (state->ssl_start_msec == (ngx_msec_t) -1) {

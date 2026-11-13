@@ -2,7 +2,7 @@
 
 A collection of extra variables for NGINX. Used to meet logging or other needs.
 
-Some of these variables need to come from nginx core patch [nginx-ext.patch](https://git.hanada.info/hanada/openresty/-/tree/main/patches) to work. These variables will be marked with * in the following text.
+Variables marked with * require additional core support. The bundled patches provide request measurements and upstream timing. Extended cache variables require separate core support.
 
 ## Embedded Variables
 
@@ -275,6 +275,16 @@ The following is some timestamp calculation logic. The variables calculated usin
 
 - \$upstream_last_header_time = \$upstream_last_header_msec - \$upstream_last_start_msec
 - \$upstream_last_response_time = \$upstream_last_end_msec - \$upstream_last_start_msec
+
+## Request measurements
+
+The bundled patch provides request measurements and upstream timing variables on nginx 1.31.8:
+
+```sh
+bash /path/to/ngx_http_extra_variables_module/util/apply-nginx-patches.sh /path/to/nginx
+```
+
+Basic variables work without this patch. Rebuild dynamic modules against the same patched source.
 
 ## Testing
 
