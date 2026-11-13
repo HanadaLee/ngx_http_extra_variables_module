@@ -284,7 +284,7 @@ The bundled patch provides request measurements and upstream timing variables on
 bash /path/to/ngx_http_extra_variables_module/util/apply-nginx-patches.sh /path/to/nginx
 ```
 
-Basic variables work without this patch. Rebuild dynamic modules against the same patched source.
+Basic variables work without this patch. Build the module statically with `--add-module`; dynamic modules are not supported.
 
 ## Testing
 

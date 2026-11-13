@@ -36,6 +36,14 @@ fi
 cd "$nginx_source"
 configure=./configure
 [[ -f "$configure" ]] || configure=auto/configure
+dynamic_args=("${configure_args[@]}")
+dynamic_args[${#dynamic_args[@]}-1]="--add-dynamic-module=$module_root"
+if sh "$configure" "${dynamic_args[@]}" > "$test_output/dynamic-rejected.log" 2>&1; then
+    echo 'configure unexpectedly accepted a dynamic module'
+    exit 1
+fi
+grep -F 'ngx_http_extra_variables_module must be built with --add-module' "$test_output/dynamic-rejected.log"
+
 sh "$configure" "${configure_args[@]}"
 make -j"$build_jobs"
 
@@ -47,12 +55,12 @@ then
 fi
 
 export TEST_NGINX_TIMING=0
-if grep -q '^#define NGX_HTTP_REQUEST_TIMING  *1$' objs/ngx_auto_config.h; then
+if grep -q '^#define NGX_HTTP_REQUEST_TIMING  *1$' src/http/ngx_http_request.h; then
     export TEST_NGINX_TIMING=1
 fi
 
 export TEST_NGINX_UPSTREAM_TIMING=0
-if grep -q '^#define NGX_HTTP_UPSTREAM_TIMING  *1$' objs/ngx_auto_config.h; then
+if grep -q '^#define NGX_HTTP_UPSTREAM_TIMING  *1$' src/http/ngx_http_upstream.h; then
     export TEST_NGINX_UPSTREAM_TIMING=1
 fi
 
