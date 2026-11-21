@@ -10,7 +10,7 @@
 #include <ngx_http.h>
 #include <nginx.h>
 
-#if (NGX_RESTY_EXT && NGX_EXPR)
+#if (NGX_EXT && NGX_EXPR)
 #include <ngx_http_expr_module.h>
 #endif
 
@@ -173,7 +173,7 @@ static ngx_int_t ngx_http_extra_variable_upstream_cache_create_sec(
     ngx_http_request_t *r, ngx_http_variable_value_t *v, uintptr_t data);
 static ngx_int_t ngx_http_extra_variable_upstream_cache_create_date(
     ngx_http_request_t *r, ngx_http_variable_value_t *v, uintptr_t data);
-#if (NGX_RESTY_EXT && NGX_EXPR)
+#if (NGX_EXT && NGX_EXPR)
 static ngx_uint_t ngx_http_extra_variables_get_bitmask(ngx_http_request_t *r,
     ngx_array_t *values, ngx_uint_t value);
 #endif
@@ -2630,7 +2630,7 @@ ngx_http_extra_variable_upstream_cache_create_date(ngx_http_request_t *r,
 }
 
 
-#if (NGX_RESTY_EXT && NGX_EXPR)
+#if (NGX_EXT && NGX_EXPR)
 static ngx_uint_t
 ngx_http_extra_variables_get_bitmask(ngx_http_request_t *r,
     ngx_array_t *values, ngx_uint_t value)
@@ -2652,7 +2652,7 @@ ngx_http_extra_variables_check_cache_control(ngx_http_request_t *r)
     u_char               *p, *start, *last;
     ngx_int_t             n;
     ngx_uint_t            offset;
-#if (NGX_RESTY_EXT)
+#if (NGX_EXT)
     ngx_uint_t            ignore;
 #endif
 
@@ -2665,7 +2665,7 @@ ngx_http_extra_variables_check_cache_control(ngx_http_request_t *r)
         return NGX_OK;
     }
 
-#if (NGX_RESTY_EXT && NGX_EXPR)
+#if (NGX_EXT && NGX_EXPR)
     if (ngx_http_extra_variables_get_bitmask(r, u->conf->ignore_headers_conf,
                                              u->conf->ignore_headers)
         & NGX_HTTP_UPSTREAM_IGN_CACHE_CONTROL)
@@ -2685,9 +2685,9 @@ ngx_http_extra_variables_check_cache_control(ngx_http_request_t *r)
         return NGX_OK;
     }
 
-#if (NGX_RESTY_EXT && NGX_EXPR)
+#if (NGX_EXT && NGX_EXPR)
     ignore = ngx_http_get_expr_bitmask_value(r, u->conf->ignore_cache_control);
-#elif (NGX_RESTY_EXT)
+#elif (NGX_EXT)
     ignore = u->conf->ignore_cache_control;
 #endif
 
@@ -2695,7 +2695,7 @@ ngx_http_extra_variables_check_cache_control(ngx_http_request_t *r)
         start = cache_control->value.data;
         last = start + cache_control->value.len;
 
-#if (NGX_RESTY_EXT)
+#if (NGX_EXT)
         if ((ngx_strlcasestrn(start, last, (u_char *) "no-store", 8 - 1)
              != NULL
              && !(ignore & NGX_HTTP_UPSTREAM_IGN_CC_NOSTORE))
@@ -2725,7 +2725,7 @@ ngx_http_extra_variables_check_cache_control(ngx_http_request_t *r)
 #endif
 
         p = ngx_strlcasestrn(start, last, (u_char *) "s-maxage=", 9 - 1);
-#if (NGX_RESTY_EXT)
+#if (NGX_EXT)
         if (p && !(ignore & NGX_HTTP_UPSTREAM_IGN_CC_SMAXAGE))
         {
             offset = 9;
@@ -2758,7 +2758,7 @@ ngx_http_extra_variables_check_cache_control(ngx_http_request_t *r)
         }
 
         if (n == 0) {
-#if (NGX_RESTY_EXT)
+#if (NGX_EXT)
             return NGX_DECLINED;
 #else
             return NGX_OK;
@@ -2821,7 +2821,7 @@ ngx_http_extra_variables_check_accel_expires(ngx_http_request_t *r)
         return NGX_OK;
     }
 
-#if (NGX_RESTY_EXT && NGX_EXPR)
+#if (NGX_EXT && NGX_EXPR)
     if (ngx_http_extra_variables_get_bitmask(r, u->conf->ignore_headers_conf,
                                              u->conf->ignore_headers)
         & NGX_HTTP_UPSTREAM_IGN_XA_EXPIRES)
@@ -2893,7 +2893,7 @@ ngx_http_extra_variables_get_cache_expire_time(ngx_http_request_t *r)
     if (!r->cached
         || u->cache_status == NGX_HTTP_CACHE_REVALIDATED)
     {
-#if (NGX_RESTY_EXT)
+#if (NGX_EXT)
         expire = ngx_http_file_cache_valid(r, u->conf->cache_valid,
                                            u->headers_in.status_n);
 #else
