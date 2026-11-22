@@ -80,6 +80,9 @@ The number of times the current request has been internally.
 ### \$subrequest_count
 The number of subrequests performed for this request.
 
+### \$connection_reused
+"r" if this is the second or a later request on the client connection, or "." for the first request. Empty if there is no client connection. The request number follows `$connection_requests`, including for HTTP/2 and HTTP/3 streams.
+
 ### \$connection_established_msec
 Connection established timestamp in seconds with the milliseconds resolution.
 

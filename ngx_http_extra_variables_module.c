@@ -103,6 +103,8 @@ static ngx_int_t ngx_http_extra_variable_is_subrequest(ngx_http_request_t *r,
 static ngx_int_t ngx_http_extra_variable_uint(ngx_http_request_t *r,
     ngx_http_variable_value_t *v, uintptr_t data);
 
+static ngx_int_t ngx_http_extra_variable_connection_reused(
+    ngx_http_request_t *r, ngx_http_variable_value_t *v, uintptr_t data);
 static ngx_int_t ngx_http_extra_variable_connection_established_msec(
     ngx_http_request_t *r, ngx_http_variable_value_t *v, uintptr_t data);
 static ngx_int_t ngx_http_extra_variable_request_msec(ngx_http_request_t *r,
@@ -312,6 +314,9 @@ static ngx_http_variable_t  ngx_http_extra_variables[] = {
       ngx_http_extra_variable_uint,
       NGX_HTTP_EXTRA_VARIABLE_SUBREQUEST_COUNT,
       NGX_HTTP_VAR_NOCACHEABLE, 0 },
+
+    { ngx_string("connection_reused"), NULL,
+      ngx_http_extra_variable_connection_reused, 0, 0, 0 },
 
     { ngx_string("connection_established_msec"), NULL,
       ngx_http_extra_variable_connection_established_msec,
@@ -1201,6 +1206,29 @@ ngx_http_extra_variable_uint(ngx_http_request_t *r,
     v->no_cacheable = 0;
     v->not_found = 0;
     v->data = p;
+
+    return NGX_OK;
+}
+
+
+static ngx_int_t
+ngx_http_extra_variable_connection_reused(ngx_http_request_t *r,
+    ngx_http_variable_value_t *v, uintptr_t data)
+{
+    ngx_connection_t  *c;
+
+    c = r->connection;
+
+    if (c->fd == (ngx_socket_t) -1 || c->requests == 0) {
+        v->not_found = 1;
+        return NGX_OK;
+    }
+
+    v->len = 1;
+    v->valid = 1;
+    v->no_cacheable = 0;
+    v->not_found = 0;
+    v->data = (u_char *) (c->requests > 1 ? "r" : ".");
 
     return NGX_OK;
 }
