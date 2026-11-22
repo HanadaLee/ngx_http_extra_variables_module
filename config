@@ -5,6 +5,12 @@ if [ "$ngx_module_link" = DYNAMIC ]; then
     exit 1
 fi
 
+if [ "$HTTP" = YES ] \
+    && grep -Fqx '#if (NGX_HTTP_EXTRA_VARIABLES)' src/http/ngx_http_upstream.h
+then
+    have=NGX_HTTP_EXTRA_VARIABLES . auto/have
+fi
+
 ngx_module_srcs="$ngx_addon_dir/$ngx_addon_name.c"
 
 if test -n "$ngx_module_link"; then

@@ -2,7 +2,7 @@
 
 A collection of extra variables for NGINX. Used to meet logging or other needs.
 
-Variables marked with * require additional core support. The bundled patches provide request measurements and upstream timing. Extended cache variables require separate core support.
+Variables marked with * require additional core support. The bundled patches provide request measurements and upstream timing and TLS variables. Extended cache variables require separate core support.
 
 ## Embedded Variables
 
@@ -127,6 +127,26 @@ Keeps the IP address and port, or the path to the UNIX-domain socket of the late
 
 ### \$upstream_last_status
 Keeps status code of the response obtained from the latest upstream server.
+
+### \$upstream_connection_reused *
+"r" if the latest upstream attempt reused a keepalive connection, or "." if it opened a new connection. The value is empty before an upstream peer is selected or if no peer is available. TLS session resumption on a new connection returns ".".
+
+### \$upstream_ssl_server_name *
+Server name sent to the upstream through SNI.
+
+### \$upstream_ssl_session_reused *
+"r" if the upstream TLS session was resumed, or "." otherwise. Reusing an existing keepalive connection preserves the result of its original handshake.
+
+### \$upstream_ssl_protocol *
+Protocol of the upstream TLS connection.
+
+### \$upstream_ssl_verify *
+Result of the native upstream certificate verification: "SUCCESS", "FAILED:reason", or "NONE" if verification was disabled. "UNKNOWN" means that the verification result was not recorded. Hostname mismatches are reported as "FAILED:hostname mismatch".
+
+### \$upstream_ssl_cipher *
+Cipher of the upstream TLS connection.
+
+The upstream TLS variables describe the current or latest connection attempt after its TLS handshake completes. They are empty for a non-TLS attempt or an incomplete handshake. They do not retain results from an earlier failed attempt.
 
 ### \$upstream_tries
 Number of upstream connection attempts. Only attempts with a valid address are counted (address not "-"). Returns "0" if no upstream attempts were made.

@@ -54,15 +54,22 @@ then
     export TEST_NGINX_UPSTREAM_EXPR=1
 fi
 
-export TEST_NGINX_TIMING=0
-if grep -q '^#define NGX_HTTP_REQUEST_TIMING  *1$' src/http/ngx_http_request.h; then
-    export TEST_NGINX_TIMING=1
+if grep -q '^#define NGX_HTTP_EXTRA_VARIABLES  *1$' objs/ngx_auto_config.h; then
+    extra_variables=1
+else
+    extra_variables=0
 fi
 
-export TEST_NGINX_UPSTREAM_TIMING=0
-if grep -q '^#define NGX_HTTP_UPSTREAM_TIMING  *1$' src/http/ngx_http_upstream.h; then
-    export TEST_NGINX_UPSTREAM_TIMING=1
+if [[ "${TEST_CORE_PATCH:-enabled}" == enabled && "$extra_variables" != 1
+    || "${TEST_CORE_PATCH:-enabled}" == disabled && "$extra_variables" != 0 ]]
+then
+    echo 'unexpected NGX_HTTP_EXTRA_VARIABLES setting in objs/ngx_auto_config.h' >&2
+    exit 1
 fi
+
+export TEST_NGINX_TIMING=$extra_variables
+export TEST_NGINX_UPSTREAM_TIMING=$extra_variables
+export TEST_NGINX_UPSTREAM_SSL_VARIABLES=$extra_variables
 
 export TEST_NGINX_BINARY="$nginx_source/objs/nginx"
 export PERL5LIB="$module_root/.ci/nginx-tests/lib"

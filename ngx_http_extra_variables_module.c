@@ -19,17 +19,15 @@
 #define NGX_HTTP_EXTRA_VARIABLE_SUBREQUEST_COUNT                          1
 
 #define NGX_HTTP_EXTRA_VARIABLE_REQUEST_CREATED_MSEC                      2
-#if (NGX_HTTP_REQUEST_TIMING)
+#if (NGX_HTTP_EXTRA_VARIABLES)
 #define NGX_HTTP_EXTRA_VARIABLE_RESPONSE_HEADER_SENT_MSEC                 3
 
-#define NGX_HTTP_EXTRA_VARIABLE_REQUEST_HANDlING_TIME                     4
+#define NGX_HTTP_EXTRA_VARIABLE_REQUEST_HANDLING_TIME                     4
 #define NGX_HTTP_EXTRA_VARIABLE_RESPONSE_BODY_TIME                        5
 
 #define NGX_HTTP_EXTRA_VARIABLE_REQUEST_HEADER_LENGTH                     6
 #define NGX_HTTP_EXTRA_VARIABLE_REQUEST_BODY_LENGTH                       7
-#endif
 
-#if (NGX_HTTP_UPSTREAM_TIMING)
 #define NGX_HTTP_EXTRA_VARIABLE_UPSTREAM_START_MSEC                       10
 #if (NGX_HTTP_SSL)
 #define NGX_HTTP_EXTRA_VARIABLE_UPSTREAM_SSL_START_MSEC                   11
@@ -41,7 +39,7 @@
 #endif
 
 #define NGX_HTTP_EXTRA_VARIABLE_UPSTREAM_CONNECT_TIME                     20
-#if (NGX_HTTP_UPSTREAM_TIMING)
+#if (NGX_HTTP_EXTRA_VARIABLES)
 #define NGX_HTTP_EXTRA_VARIABLE_UPSTREAM_TRANSPORT_CONNECT_TIME           21
 #if (NGX_HTTP_SSL)
 #define NGX_HTTP_EXTRA_VARIABLE_UPSTREAM_SSL_TIME                         22
@@ -55,6 +53,48 @@
 #define NGX_HTTP_EXTRA_VARIABLE_UPSTREAM_RESPONSE_LENGTH                  30
 #define NGX_HTTP_EXTRA_VARIABLE_UPSTREAM_BYTES_RECEIVED                   31
 #define NGX_HTTP_EXTRA_VARIABLE_UPSTREAM_BYTES_SENT                       32
+
+
+#if (NGX_HTTP_SSL && NGX_HTTP_EXTRA_VARIABLES)
+#define NGX_HTTP_EXTRA_SSL_SERVER_NAME                                    0
+#define NGX_HTTP_EXTRA_SSL_SESSION_REUSED                                 1
+#define NGX_HTTP_EXTRA_SSL_PROTOCOL                                       2
+#define NGX_HTTP_EXTRA_SSL_VERIFY                                         3
+#define NGX_HTTP_EXTRA_SSL_CIPHER                                         4
+#define NGX_HTTP_EXTRA_SSL_VARIABLES                                      5
+
+#define NGX_HTTP_EXTRA_SSL_VERIFY_OFFSET                                  3
+
+
+typedef struct {
+    ngx_http_request_t         *request;
+    ngx_http_upstream_state_t  *state;
+    ngx_uint_t                  saved;
+    ngx_str_t                   values[NGX_HTTP_EXTRA_SSL_VARIABLES];
+} ngx_http_extra_variables_ctx_t;
+
+
+static ngx_http_extra_variables_ctx_t *ngx_http_extra_variables_get_ctx(
+    ngx_http_request_t *r);
+static ngx_http_extra_variables_ctx_t *ngx_http_extra_variables_create_ctx(
+    ngx_http_request_t *r);
+static void ngx_http_extra_variables_cleanup(void *data);
+static ngx_int_t ngx_http_extra_variables_init(ngx_conf_t *cf);
+static ngx_int_t ngx_http_extra_variable_upstream_ssl(ngx_http_request_t *r,
+    ngx_http_variable_value_t *v, uintptr_t data);
+static ngx_int_t ngx_http_extra_variables_ssl_value(ngx_http_request_t *r,
+    ngx_connection_t *c, ngx_uint_t field, ngx_str_t *value);
+static void ngx_http_extra_variables_ssl_release(ngx_http_request_t *r,
+    ngx_http_upstream_t *u);
+static void ngx_http_extra_variables_ssl_name(ngx_http_request_t *r,
+    ngx_http_upstream_t *u);
+static void ngx_http_extra_variables_ssl_verify(ngx_http_request_t *r,
+    ngx_http_upstream_t *u, long result);
+
+
+static int  ngx_http_extra_variables_ssl_index = -1;
+static int  ngx_http_extra_variables_ssl_name_index = -1;
+#endif
 
 
 static ngx_int_t ngx_http_add_extra_variables(ngx_conf_t *cf);
@@ -109,7 +149,7 @@ static ngx_int_t ngx_http_extra_variable_connection_established_msec(
     ngx_http_request_t *r, ngx_http_variable_value_t *v, uintptr_t data);
 static ngx_int_t ngx_http_extra_variable_request_msec(ngx_http_request_t *r,
     ngx_http_variable_value_t *v, uintptr_t data);
-#if (NGX_HTTP_REQUEST_TIMING)
+#if (NGX_HTTP_EXTRA_VARIABLES)
 static ngx_int_t ngx_http_extra_variable_request_time(ngx_http_request_t *r,
     ngx_http_variable_value_t *v, uintptr_t data);
 static ngx_int_t ngx_http_extra_variable_request_length(ngx_http_request_t *r,
@@ -131,9 +171,13 @@ static ngx_int_t ngx_http_extra_variable_upstream_addr(ngx_http_request_t *r,
     ngx_http_variable_value_t *v, uintptr_t data);
 static ngx_int_t ngx_http_extra_variable_upstream_status(ngx_http_request_t *r,
     ngx_http_variable_value_t *v, uintptr_t data);
+#if (NGX_HTTP_EXTRA_VARIABLES)
+static ngx_int_t ngx_http_extra_variable_upstream_connection_reused(
+    ngx_http_request_t *r, ngx_http_variable_value_t *v, uintptr_t data);
+#endif
 static ngx_int_t ngx_http_extra_variable_upstream_tries(ngx_http_request_t *r,
     ngx_http_variable_value_t *v, uintptr_t data);
-#if (NGX_HTTP_UPSTREAM_TIMING)
+#if (NGX_HTTP_EXTRA_VARIABLES)
 static ngx_int_t ngx_http_extra_variable_upstream_multi_msec(
     ngx_http_request_t *r, ngx_http_variable_value_t *v, uintptr_t data);
 static ngx_int_t ngx_http_extra_variable_upstream_single_msec(
@@ -199,7 +243,11 @@ static ngx_int_t ngx_http_extra_variable_upstream_cache_max_age(
 
 static ngx_http_module_t  ngx_http_extra_variables_module_ctx = {
     ngx_http_add_extra_variables,               /* preconfiguration */
+#if (NGX_HTTP_SSL && NGX_HTTP_EXTRA_VARIABLES)
+    ngx_http_extra_variables_init,              /* postconfiguration */
+#else
     NULL,                                       /* postconfiguration */
+#endif
 
     NULL,                                       /* create main conf */
     NULL,                                       /* init main conf */
@@ -229,6 +277,7 @@ ngx_module_t  ngx_http_extra_variables_module = {
 
 
 static ngx_http_variable_t  ngx_http_extra_variables[] = {
+
     { ngx_string("request_path"), NULL,
       ngx_http_extra_variable_request_path,
       0, 0, 0 },
@@ -327,7 +376,7 @@ static ngx_http_variable_t  ngx_http_extra_variables[] = {
       NGX_HTTP_EXTRA_VARIABLE_REQUEST_CREATED_MSEC,
       NGX_HTTP_VAR_NOCACHEABLE, 0 },
 
-#if (NGX_HTTP_REQUEST_TIMING)
+#if (NGX_HTTP_EXTRA_VARIABLES)
     { ngx_string("response_header_sent_msec"), NULL,
       ngx_http_extra_variable_request_msec,
       NGX_HTTP_EXTRA_VARIABLE_RESPONSE_HEADER_SENT_MSEC,
@@ -335,7 +384,7 @@ static ngx_http_variable_t  ngx_http_extra_variables[] = {
 
     { ngx_string("request_handling_time"), NULL,
       ngx_http_extra_variable_request_time,
-      NGX_HTTP_EXTRA_VARIABLE_REQUEST_HANDlING_TIME,
+      NGX_HTTP_EXTRA_VARIABLE_REQUEST_HANDLING_TIME,
       NGX_HTTP_VAR_NOCACHEABLE, 0 },
 
     { ngx_string("response_body_time"), NULL,
@@ -366,6 +415,29 @@ static ngx_http_variable_t  ngx_http_extra_variables[] = {
       ngx_http_extra_variable_time_rfc1123,
       0, NGX_HTTP_VAR_NOCACHEABLE, 0 },
 
+#if (NGX_HTTP_SSL && NGX_HTTP_EXTRA_VARIABLES)
+    { ngx_string("upstream_ssl_server_name"), NULL,
+      ngx_http_extra_variable_upstream_ssl, NGX_HTTP_EXTRA_SSL_SERVER_NAME,
+      NGX_HTTP_VAR_NOCACHEABLE, 0 },
+
+    { ngx_string("upstream_ssl_session_reused"), NULL,
+      ngx_http_extra_variable_upstream_ssl, NGX_HTTP_EXTRA_SSL_SESSION_REUSED,
+      NGX_HTTP_VAR_NOCACHEABLE, 0 },
+
+    { ngx_string("upstream_ssl_protocol"), NULL,
+      ngx_http_extra_variable_upstream_ssl, NGX_HTTP_EXTRA_SSL_PROTOCOL,
+      NGX_HTTP_VAR_NOCACHEABLE, 0 },
+
+    { ngx_string("upstream_ssl_verify"), NULL,
+      ngx_http_extra_variable_upstream_ssl, NGX_HTTP_EXTRA_SSL_VERIFY,
+      NGX_HTTP_VAR_NOCACHEABLE, 0 },
+
+    { ngx_string("upstream_ssl_cipher"), NULL,
+      ngx_http_extra_variable_upstream_ssl, NGX_HTTP_EXTRA_SSL_CIPHER,
+      NGX_HTTP_VAR_NOCACHEABLE, 0 },
+
+#endif
+
     { ngx_string("upstream_scheme"), NULL,
       ngx_http_extra_variable_upstream_scheme,
       0, NGX_HTTP_VAR_NOCACHEABLE, 0 },
@@ -382,11 +454,17 @@ static ngx_http_variable_t  ngx_http_extra_variables[] = {
       ngx_http_extra_variable_upstream_status,
       0, NGX_HTTP_VAR_NOCACHEABLE, 0 },
 
+#if (NGX_HTTP_EXTRA_VARIABLES)
+    { ngx_string("upstream_connection_reused"), NULL,
+      ngx_http_extra_variable_upstream_connection_reused,
+      0, NGX_HTTP_VAR_NOCACHEABLE, 0 },
+#endif
+
     { ngx_string("upstream_tries"), NULL,
       ngx_http_extra_variable_upstream_tries,
       0, NGX_HTTP_VAR_NOCACHEABLE, 0 },
 
-#if (NGX_HTTP_UPSTREAM_TIMING)
+#if (NGX_HTTP_EXTRA_VARIABLES)
     { ngx_string("upstream_start_msec"), NULL,
       ngx_http_extra_variable_upstream_multi_msec,
       NGX_HTTP_EXTRA_VARIABLE_UPSTREAM_START_MSEC,
@@ -463,7 +541,7 @@ static ngx_http_variable_t  ngx_http_extra_variables[] = {
       NGX_HTTP_EXTRA_VARIABLE_UPSTREAM_CONNECT_TIME,
       NGX_HTTP_VAR_NOCACHEABLE, 0 },
 
-#if (NGX_HTTP_UPSTREAM_TIMING)
+#if (NGX_HTTP_EXTRA_VARIABLES)
     { ngx_string("upstream_transport_connect_time"), NULL,
       ngx_http_extra_variable_upstream_multi_time,
       NGX_HTTP_EXTRA_VARIABLE_UPSTREAM_TRANSPORT_CONNECT_TIME,
@@ -661,6 +739,309 @@ ngx_http_add_extra_variables(ngx_conf_t *cf)
 
     return NGX_OK;
 }
+
+
+#if (NGX_HTTP_SSL && NGX_HTTP_EXTRA_VARIABLES)
+
+static ngx_http_extra_variables_ctx_t *
+ngx_http_extra_variables_get_ctx(ngx_http_request_t *r)
+{
+    ngx_pool_cleanup_t              *cln;
+    ngx_http_extra_variables_ctx_t  *ctx;
+
+    ctx = ngx_http_get_module_ctx(r, ngx_http_extra_variables_module);
+    if (ctx) {
+        return ctx;
+    }
+
+    /* Internal redirects clear r->ctx, but preserve the request pool. */
+
+    for (cln = r->pool->cleanup; cln; cln = cln->next) {
+        if (cln->handler != ngx_http_extra_variables_cleanup) {
+            continue;
+        }
+
+        ctx = cln->data;
+        if (ctx->request == r) {
+            ngx_http_set_ctx(r, ctx, ngx_http_extra_variables_module);
+            return ctx;
+        }
+    }
+
+    return NULL;
+}
+
+
+static ngx_http_extra_variables_ctx_t *
+ngx_http_extra_variables_create_ctx(ngx_http_request_t *r)
+{
+    ngx_pool_cleanup_t              *cln;
+    ngx_http_extra_variables_ctx_t  *ctx;
+
+    cln = ngx_pool_cleanup_add(r->pool, sizeof(*ctx));
+    if (cln == NULL) {
+        return NULL;
+    }
+
+    cln->handler = ngx_http_extra_variables_cleanup;
+    ctx = cln->data;
+    ngx_memzero(ctx, sizeof(*ctx));
+    ctx->request = r;
+    ngx_http_set_ctx(r, ctx, ngx_http_extra_variables_module);
+
+    return ctx;
+}
+
+
+static void
+ngx_http_extra_variables_cleanup(void *data)
+{
+    return;
+}
+
+
+static ngx_int_t
+ngx_http_extra_variables_init(ngx_conf_t *cf)
+{
+    if (ngx_http_extra_variables_ssl_index == -1) {
+        ngx_http_extra_variables_ssl_index =
+            SSL_get_ex_new_index(0, NULL, NULL, NULL, NULL);
+        if (ngx_http_extra_variables_ssl_index == -1) {
+            return NGX_ERROR;
+        }
+    }
+
+    if (ngx_http_extra_variables_ssl_name_index == -1) {
+        ngx_http_extra_variables_ssl_name_index =
+            SSL_get_ex_new_index(0, NULL, NULL, NULL, NULL);
+        if (ngx_http_extra_variables_ssl_name_index == -1) {
+            return NGX_ERROR;
+        }
+    }
+
+    ngx_http_upstream_ssl_release_handler =
+                                         ngx_http_extra_variables_ssl_release;
+    ngx_http_upstream_ssl_verify_handler = ngx_http_extra_variables_ssl_verify;
+    ngx_http_upstream_ssl_name_handler = ngx_http_extra_variables_ssl_name;
+
+    return NGX_OK;
+}
+
+
+static ngx_int_t
+ngx_http_extra_variable_upstream_ssl(ngx_http_request_t *r,
+    ngx_http_variable_value_t *v, uintptr_t data)
+{
+    ngx_str_t                        value;
+    ngx_int_t                        rc;
+    ngx_connection_t                *c;
+    ngx_http_upstream_t             *u;
+    ngx_http_extra_variables_ctx_t  *ctx;
+
+    v->valid = 0;
+    v->no_cacheable = 1;
+    v->not_found = 1;
+
+    u = r->upstream;
+    if (u == NULL || u->state == NULL) {
+        return NGX_OK;
+    }
+
+    c = u->peer.connection;
+    if (c && c->ssl && c->ssl->handshaked) {
+        rc = ngx_http_extra_variables_ssl_value(r, c, data, &value);
+        if (rc != NGX_OK) {
+            return rc == NGX_DECLINED ? NGX_OK : NGX_ERROR;
+        }
+
+    } else {
+        ctx = ngx_http_extra_variables_get_ctx(r);
+        if (ctx == NULL || ctx->state != u->state
+            || !(ctx->saved & ((ngx_uint_t) 1 << data)))
+        {
+            return NGX_OK;
+        }
+
+        value = ctx->values[data];
+    }
+
+    v->len = value.len;
+    v->data = value.data;
+    v->valid = 1;
+    v->not_found = 0;
+
+    return NGX_OK;
+}
+
+
+static ngx_int_t
+ngx_http_extra_variables_ssl_value(ngx_http_request_t *r,
+    ngx_connection_t *c, ngx_uint_t field, ngx_str_t *value)
+{
+    long         result;
+    u_char      *p;
+    ngx_str_t   *name;
+    const char  *text;
+
+    switch (field) {
+    case NGX_HTTP_EXTRA_SSL_SERVER_NAME:
+        name = SSL_get_ex_data(c->ssl->connection,
+                               ngx_http_extra_variables_ssl_name_index);
+        if (name == NULL) {
+            return NGX_DECLINED;
+        }
+
+        value->data = ngx_pnalloc(r->pool, name->len);
+        if (value->data == NULL) {
+            return NGX_ERROR;
+        }
+
+        value->len = name->len;
+        ngx_memcpy(value->data, name->data, name->len);
+
+        return NGX_OK;
+
+    case NGX_HTTP_EXTRA_SSL_SESSION_REUSED:
+        return ngx_ssl_get_session_reused(c, r->pool, value);
+
+    case NGX_HTTP_EXTRA_SSL_PROTOCOL:
+        if (ngx_ssl_get_protocol(c, r->pool, value) != NGX_OK) {
+            return NGX_ERROR;
+        }
+
+        value->len = ngx_strlen(value->data);
+        return NGX_OK;
+
+    case NGX_HTTP_EXTRA_SSL_CIPHER:
+        if (ngx_ssl_get_cipher_name(c, r->pool, value) != NGX_OK) {
+            return NGX_ERROR;
+        }
+
+        value->len = ngx_strlen(value->data);
+        return NGX_OK;
+
+    default: /* NGX_HTTP_EXTRA_SSL_VERIFY */
+        result = (long) (intptr_t)
+                 SSL_get_ex_data(c->ssl->connection,
+                                 ngx_http_extra_variables_ssl_index);
+        if (result == 0) {
+            ngx_str_set(value, "UNKNOWN");
+            return NGX_OK;
+        }
+
+        result -= NGX_HTTP_EXTRA_SSL_VERIFY_OFFSET;
+
+        if (result == NGX_HTTP_UPSTREAM_SSL_VERIFY_OFF) {
+            ngx_str_set(value, "NONE");
+            return NGX_OK;
+        }
+
+        if (result == X509_V_OK) {
+            ngx_str_set(value, "SUCCESS");
+            return NGX_OK;
+        }
+
+        if (result == NGX_HTTP_UPSTREAM_SSL_VERIFY_HOSTNAME) {
+            text = "hostname mismatch";
+
+        } else {
+            text = X509_verify_cert_error_string(result);
+        }
+
+        p = ngx_pnalloc(r->pool, sizeof("FAILED:") - 1 + ngx_strlen(text));
+        if (p == NULL) {
+            return NGX_ERROR;
+        }
+
+        value->data = p;
+        value->len = ngx_sprintf(p, "FAILED:%s", text) - p;
+        return NGX_OK;
+    }
+}
+
+
+static void
+ngx_http_extra_variables_ssl_release(ngx_http_request_t *r,
+    ngx_http_upstream_t *u)
+{
+    ngx_str_t                        value;
+    ngx_uint_t                       i;
+    ngx_connection_t                *c;
+    ngx_http_extra_variables_ctx_t  *ctx;
+
+    c = u->peer.connection;
+    if (c == NULL || c->ssl == NULL || !c->ssl->handshaked) {
+        return;
+    }
+
+    ctx = ngx_http_extra_variables_get_ctx(r);
+    if (ctx == NULL) {
+        ctx = ngx_http_extra_variables_create_ctx(r);
+        if (ctx == NULL) {
+            return;
+        }
+
+    } else if (ctx->state == u->state && ctx->saved) {
+        return;
+    }
+
+    ctx->state = u->state;
+    ctx->saved = 0;
+
+    for (i = 0; i < NGX_HTTP_EXTRA_SSL_VARIABLES; i++) {
+        if (ngx_http_extra_variables_ssl_value(r, c, i, &value) == NGX_OK) {
+            ctx->values[i] = value;
+            ctx->saved |= (ngx_uint_t) 1 << i;
+        }
+    }
+}
+
+
+static void
+ngx_http_extra_variables_ssl_name(ngx_http_request_t *r, ngx_http_upstream_t *u)
+{
+    size_t             len;
+    ngx_str_t         *name;
+    const char        *text;
+    ngx_connection_t  *c;
+
+    c = u->peer.connection;
+
+    /* Capture the name before SSL_set_session() can replace it. */
+
+    text = SSL_get_servername(c->ssl->connection, TLSEXT_NAMETYPE_host_name);
+    if (text == NULL) {
+        return;
+    }
+
+    len = ngx_strlen(text);
+    name = ngx_pnalloc(c->pool, sizeof(ngx_str_t) + len);
+    if (name == NULL) {
+        return;
+    }
+
+    name->len = len;
+    name->data = (u_char *) (name + 1);
+    ngx_memcpy(name->data, text, len);
+
+    (void) SSL_set_ex_data(c->ssl->connection,
+                          ngx_http_extra_variables_ssl_name_index, name);
+}
+
+
+static void
+ngx_http_extra_variables_ssl_verify(ngx_http_request_t *r,
+    ngx_http_upstream_t *u, long result)
+{
+    /* Keep the validation outcome with the connection across keepalive use. */
+
+    (void) SSL_set_ex_data(u->peer.connection->ssl->connection,
+                          ngx_http_extra_variables_ssl_index,
+                          (void *) (intptr_t)
+                              (result + NGX_HTTP_EXTRA_SSL_VERIFY_OFFSET));
+}
+
+#endif
 
 
 static ngx_int_t
@@ -1283,7 +1664,7 @@ ngx_http_extra_variable_request_msec(ngx_http_request_t *r,
         v->len = ngx_sprintf(p, "%T.%03M", r->start_sec, r->start_msec) - p;
         break;
 
-#if (NGX_HTTP_REQUEST_TIMING)
+#if (NGX_HTTP_EXTRA_VARIABLES)
     case NGX_HTTP_EXTRA_VARIABLE_RESPONSE_HEADER_SENT_MSEC:
         if (!r->header_sent_sec || !r->header_sent_msec) {
             v->not_found = 1;
@@ -1309,7 +1690,7 @@ ngx_http_extra_variable_request_msec(ngx_http_request_t *r,
 }
 
 
-#if (NGX_HTTP_REQUEST_TIMING)
+#if (NGX_HTTP_EXTRA_VARIABLES)
 
 static ngx_int_t
 ngx_http_extra_variable_request_time(ngx_http_request_t *r,
@@ -1332,7 +1713,7 @@ ngx_http_extra_variable_request_time(ngx_http_request_t *r,
     }
 
     switch (data) {
-    case NGX_HTTP_EXTRA_VARIABLE_REQUEST_HANDlING_TIME:
+    case NGX_HTTP_EXTRA_VARIABLE_REQUEST_HANDLING_TIME:
         ms = (ngx_msec_int_t) ((r->header_sent_sec - r->start_sec) * 1000
                                + r->header_sent_msec - r->start_msec);
         break;
@@ -1590,6 +1971,33 @@ ngx_http_extra_variable_upstream_addr(ngx_http_request_t *r,
 }
 
 
+#if (NGX_HTTP_EXTRA_VARIABLES)
+
+static ngx_int_t
+ngx_http_extra_variable_upstream_connection_reused(ngx_http_request_t *r,
+    ngx_http_variable_value_t *v, uintptr_t data)
+{
+    ngx_http_upstream_t  *u;
+
+    u = r->upstream;
+
+    if (u == NULL || u->state == NULL || !u->connection_reuse_set) {
+        v->not_found = 1;
+        return NGX_OK;
+    }
+
+    v->len = 1;
+    v->valid = 1;
+    v->no_cacheable = 1;
+    v->not_found = 0;
+    v->data = (u_char *) (u->connection_reused ? "r" : ".");
+
+    return NGX_OK;
+}
+
+#endif
+
+
 static ngx_int_t
 ngx_http_extra_variable_upstream_tries(ngx_http_request_t *r,
     ngx_http_variable_value_t *v, uintptr_t data)
@@ -1667,7 +2075,7 @@ ngx_http_extra_variable_upstream_status(ngx_http_request_t *r,
 }
 
 
-#if (NGX_HTTP_UPSTREAM_TIMING)
+#if (NGX_HTTP_EXTRA_VARIABLES)
 
 static ngx_int_t
 ngx_http_extra_variable_upstream_multi_msec(ngx_http_request_t *r,
@@ -2036,7 +2444,7 @@ ngx_http_extra_variable_upstream_single_time(ngx_http_request_t *r,
         ms = state->connect_time;
         break;
 
-#if (NGX_HTTP_UPSTREAM_TIMING)
+#if (NGX_HTTP_EXTRA_VARIABLES)
 #if (NGX_HTTP_SSL)
     case NGX_HTTP_EXTRA_VARIABLE_UPSTREAM_TRANSPORT_CONNECT_TIME:
         if (state->ssl_start_msec == (ngx_msec_t) -1) {
