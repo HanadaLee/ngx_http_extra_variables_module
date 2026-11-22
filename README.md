@@ -2,7 +2,7 @@
 
 A collection of extra variables for NGINX. Used to meet logging or other needs.
 
-Variables marked with * require additional core support. The bundled patches provide request measurements and upstream timing and TLS variables. Extended cache variables require separate core support.
+Variables marked with * require additional core support. The bundled patches provide request measurements, upstream timing, local endpoints, and TLS variables. Extended cache variables require separate core support.
 
 ## Embedded Variables
 
@@ -124,6 +124,12 @@ Full upstream request uri.
 
 ### \$upstream_last_addr
 Keeps the IP address and port, or the path to the UNIX-domain socket of the latest upstream server.
+
+### \$upstream_local_addr *
+Local IP address and port used for each upstream connection attempt, in the same order as `$upstream_addr`. IPv6 addresses are enclosed in brackets. Commas separate attempts and colons separate upstream groups. A missing IP endpoint is shown as `-` in a list.
+
+### \$upstream_last_local_addr *
+Local IP address and port of the latest upstream attempt. Empty if no IP endpoint was assigned or the upstream uses a UNIX-domain socket.
 
 ### \$upstream_last_status
 Keeps status code of the response obtained from the latest upstream server.

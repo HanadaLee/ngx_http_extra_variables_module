@@ -143,9 +143,10 @@
 +#define NGX_HTTP_UPSTREAM_SSL_VERIFY_HOSTNAME  -2
 +#endif
 
-@@ -74,2 +80,13 @@
+@@ -74,2 +80,14 @@
 
 +#if (NGX_HTTP_EXTRA_VARIABLES)
++    ngx_str_t                        local_addr;
 +    ngx_msec_t                       start_msec;
 +
 +#if (NGX_HTTP_SSL)
@@ -159,7 +160,16 @@
      ngx_str_t                       *peer;
 --- a/src/http/ngx_http_upstream.c
 +++ b/src/http/ngx_http_upstream.c
-@@ -1608,2 +1608,13 @@
+@@ -1580,4 +1580,8 @@
+ {
+     ngx_int_t                  rc;
++#if (NGX_HTTP_EXTRA_VARIABLES)
++    ngx_str_t                  local;
++    u_char                     text[NGX_SOCKADDR_STRLEN];
++#endif
+     ngx_connection_t          *c;
+     ngx_http_core_loc_conf_t  *clcf;
+@@ -1608,2 +1612,13 @@
 
 +#if (NGX_HTTP_EXTRA_VARIABLES)
 +    u->state->start_msec = ngx_current_msec;
@@ -173,7 +183,30 @@
 +#endif
 +
      u->state->response_time = (ngx_msec_t) -1;
-@@ -1845,2 +1856,8 @@
+@@ -1685,6 +1700,22 @@
+     c->read->log = c->log;
+     c->write->log = c->log;
+
++#if (NGX_HTTP_EXTRA_VARIABLES)
++    local.len = NGX_SOCKADDR_STRLEN;
++    local.data = text;
++
++    if (u->peer.sockaddr && u->peer.sockaddr->sa_family != AF_UNIX
++        && ngx_connection_local_sockaddr(c, &local, 1) == NGX_OK
++        && ngx_inet_get_port(c->local_sockaddr) != 0
++        && !ngx_inet_wildcard(c->local_sockaddr))
++    {
++        u->state->local_addr.data = ngx_pstrdup(r->pool, &local);
++        if (u->state->local_addr.data) {
++            u->state->local_addr.len = local.len;
++        }
++    }
++#endif
++
+     /* init or reinit the ngx_output_chain() and ngx_chain_writer() contexts */
+
+     clcf = ngx_http_get_module_loc_conf(r, ngx_http_core_module);
+@@ -1845,2 +1876,8 @@
 
 +#if (NGX_HTTP_EXTRA_VARIABLES)
 +    if (u->state && u->state->ssl_start_msec == (ngx_msec_t) -1) {
@@ -182,7 +215,7 @@
 +#endif
 +
      r->connection->log->action = "SSL handshaking to upstream";
-@@ -2201,2 +2218,8 @@
+@@ -2201,2 +2238,8 @@
 
 +#if (NGX_HTTP_EXTRA_VARIABLES)
 +    if (u->state->send_start_msec == (ngx_msec_t) -1) {
@@ -191,7 +224,7 @@
 +#endif
 +
      c->log->action = "sending request to upstream";
-@@ -2253,2 +2276,6 @@
+@@ -2253,2 +2296,6 @@
      }
 +
 +#if (NGX_HTTP_EXTRA_VARIABLES)
