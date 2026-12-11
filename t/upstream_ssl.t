@@ -19,13 +19,15 @@ my @fields = qw/upstream_ssl_server_name
     upstream_ssl_session_reused upstream_ssl_protocol upstream_ssl_verify
     upstream_ssl_cipher/;
 my $d = $t->testdir();
-$t->plan(97);
+my $dynamic = $ENV{TEST_NGINX_PROXY_DYNAMIC};
+$t->plan(97 + ($dynamic ? 2 : 0));
 my $config = <<'EOF';
 %%TEST_GLOBALS%%
 daemon off;
 events {}
 http {
     %%TEST_GLOBALS_HTTP%%
+    %%DYNAMIC_POOL%%
     log_format tls '$uri|FIELDS|$upstream_tries|$upstream_http_x_requests|$upstream_connection_reused|$upstream_http_x_name';
     variables_hash_max_size 2048;
     variables_hash_bucket_size 128;
@@ -72,6 +74,7 @@ http {
         proxy_set_header X-Before '$upstream_ssl_protocol';
         add_header X-TLS '$upstream_ssl_server_name|$upstream_ssl_protocol';
         location /tls { proxy_pass https://127.0.0.1:8443; }
+        %%DYNAMIC_LOCATION%%
         location /off {
             proxy_ssl_verify off;
             proxy_pass https://127.0.0.1:8443;
@@ -157,6 +160,12 @@ http {
 }
 EOF
 $config =~ s/FIELDS/join('|', map { '$' . $_ } @fields)/e;
+my $pool = $dynamic ? 'proxy_dynamic_keepalive 2;' : '';
+my $location = $dynamic
+    ? 'location = /dynamic { proxy_pass https://127.0.0.1:%%PORT_8443%%$uri; }'
+    : '';
+$config =~ s/%%DYNAMIC_POOL%%/$pool/;
+$config =~ s/%%DYNAMIC_LOCATION%%/$location/;
 $t->write_file_expand('nginx.conf', $config);
 $t->write_file('openssl.conf', "[req]\ndistinguished_name = dn\n[dn]\n");
 for my $name (qw/cert other/) {
@@ -179,6 +188,13 @@ for my $path (qw/tls off no_sni keep1 keep2 other_keep session1 session2 other_s
 }
 for my $path (qw/retry badname badchain unavailable/) {
     like(http_get('/' . $path), qr/502 Bad Gateway/, "$path response");
+}
+if ($dynamic) {
+    my $response = http_get('/dynamic');
+    like($response, qr/^X-TLS: origin\.test\|TLSv1\.2\r?$/mi,
+        'dynamic upstream reports the negotiated TLS name and protocol');
+    like($response, qr/^X-Name: origin\.test\r?$/mi,
+        'the origin receives the reported SNI');
 }
 http_get('/grpc');
 $t->stop();

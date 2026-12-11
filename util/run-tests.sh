@@ -70,6 +70,10 @@ fi
 export TEST_NGINX_TIMING=$extra_variables
 export TEST_NGINX_UPSTREAM_TIMING=$extra_variables
 export TEST_NGINX_UPSTREAM_SSL_VARIABLES=$extra_variables
+export TEST_NGINX_PROXY_DYNAMIC=0
+if grep -q '&ngx_http_proxy_dynamic_module,' objs/ngx_modules.c; then
+    export TEST_NGINX_PROXY_DYNAMIC=1
+fi
 
 export TEST_NGINX_BINARY="$nginx_source/objs/nginx"
 export PERL5LIB="$module_root/.ci/nginx-tests/lib"

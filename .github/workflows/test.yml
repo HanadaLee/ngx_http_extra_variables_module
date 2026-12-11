@@ -30,6 +30,9 @@ jobs:
         expr: [enabled, disabled]
         core_patch: [enabled]
         include:
+          - source: nginx-ext-master
+            expr: enabled
+            core_patch: enabled
           - source: nginx
             expr: disabled
             core_patch: disabled
@@ -43,7 +46,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: ${{ matrix.source == 'nginx' && 'nginx/nginx' || 'HanadaLee/nginx-ext' }}
-          ref: ${{ matrix.source == 'nginx' && 'release-1.31.8' || inputs.nginx_ref || '1.31.9' }}
+          ref: ${{ matrix.source == 'nginx' && 'release-1.31.8' || (matrix.source == 'nginx-ext-master' && 'master') || inputs.nginx_ref || '1.31.9' }}
           path: .ci/nginx
           persist-credentials: false
 

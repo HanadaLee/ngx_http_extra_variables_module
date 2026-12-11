@@ -344,7 +344,7 @@
  done:
 
 +#if (NGX_HTTP_EXTRA_VARIABLES)
-+    if (ngx_http_upstream_ssl_name_handler) {
++    if (c && ngx_http_upstream_ssl_name_handler) {
 +        ngx_http_upstream_ssl_name_handler(r, u);
 +    }
 +#endif
