@@ -15,8 +15,8 @@
 #endif
 
 
-#define NGX_HTTP_EXTRA_VARIABLE_REDIRECT_COUNT                            0
-#define NGX_HTTP_EXTRA_VARIABLE_SUBREQUEST_COUNT                          1
+#define NGX_HTTP_EXTRA_VARIABLE_REDIRECTS                                 0
+#define NGX_HTTP_EXTRA_VARIABLE_SUBREQUESTS                               1
 
 #define NGX_HTTP_EXTRA_VARIABLE_REQUEST_CREATED_MSEC                      2
 #if (NGX_HTTP_EXTRA_VARIABLES)
@@ -356,14 +356,14 @@ static ngx_http_variable_t  ngx_http_extra_variables[] = {
       ngx_http_extra_variable_is_subrequest,
       0, NGX_HTTP_VAR_NOCACHEABLE, 0 },
 
-    { ngx_string("redirect_count"), NULL,
+    { ngx_string("redirects"), NULL,
       ngx_http_extra_variable_uint,
-      NGX_HTTP_EXTRA_VARIABLE_REDIRECT_COUNT,
+      NGX_HTTP_EXTRA_VARIABLE_REDIRECTS,
       NGX_HTTP_VAR_NOCACHEABLE, 0 },
 
-    { ngx_string("subrequest_count"), NULL,
+    { ngx_string("subrequests"), NULL,
       ngx_http_extra_variable_uint,
-      NGX_HTTP_EXTRA_VARIABLE_SUBREQUEST_COUNT,
+      NGX_HTTP_EXTRA_VARIABLE_SUBREQUESTS,
       NGX_HTTP_VAR_NOCACHEABLE, 0 },
 
     { ngx_string("connection_reused"), NULL,
@@ -1579,11 +1579,11 @@ ngx_http_extra_variable_uint(ngx_http_request_t *r,
     }
 
     switch (data) {
-    case NGX_HTTP_EXTRA_VARIABLE_REDIRECT_COUNT:
+    case NGX_HTTP_EXTRA_VARIABLE_REDIRECTS:
         value = NGX_HTTP_MAX_URI_CHANGES + 1 - r->uri_changes;
         break;
 
-    case NGX_HTTP_EXTRA_VARIABLE_SUBREQUEST_COUNT:
+    case NGX_HTTP_EXTRA_VARIABLE_SUBREQUESTS:
         value = NGX_HTTP_MAX_SUBREQUESTS + 1 - r->subrequests;
         break;
 

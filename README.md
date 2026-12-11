@@ -74,11 +74,11 @@ The extension from \$uri.
 ### \$is_subrequest
 "1" if the current request is an Nginx subrequest, or "0" otherwise.
 
-### \$redirect_count
-The number of times the current request has been internally.
+### \$redirects
+The number of internal redirects performed by the current request.
 
-### \$subrequest_count
-The number of subrequests performed for this request.
+### \$subrequests
+The nesting depth of the current request: `0` for the main request, `1` for its direct subrequests, and so on.
 
 ### \$connection_reused
 "r" if this is the second or a later request on the client connection, or "." for the first request. Empty if there is no client connection. The request number follows `$connection_requests`, including for HTTP/2 and HTTP/3 streams.
