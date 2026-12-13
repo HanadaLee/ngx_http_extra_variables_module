@@ -20,7 +20,7 @@ my @fields = qw/upstream_ssl_server_name
     upstream_ssl_cipher/;
 my $d = $t->testdir();
 my $dynamic = $ENV{TEST_NGINX_PROXY_DYNAMIC};
-$t->plan(97 + ($dynamic ? 2 : 0));
+$t->plan(98 + ($dynamic ? 2 : 0));
 my $config = <<'EOF';
 %%TEST_GLOBALS%%
 daemon off;
@@ -72,6 +72,7 @@ http {
         proxy_http_version 1.1;
         proxy_set_header Connection "";
         proxy_set_header X-Before '$upstream_ssl_protocol';
+        add_header X-SNI $upstream_ssl_server_name;
         add_header X-TLS '$upstream_ssl_server_name|$upstream_ssl_protocol';
         location /tls { proxy_pass https://127.0.0.1:8443; }
         %%DYNAMIC_LOCATION%%
@@ -182,6 +183,7 @@ for my $path (qw/tls off no_sni keep1 keep2 other_keep session1 session2 other_s
     my $response = http_get('/' . $path);
     like($response, qr/200 OK/, "$path response");
     if ($path eq 'tls') {
+        like($response, qr/^X-SNI: origin\.test\r?$/mi, 'repeated live SNI read');
         like($response, qr/X-TLS: origin.test\|TLSv1.2/i,
             'live values survive an earlier pre-upstream variable read');
     }

@@ -70,6 +70,7 @@ typedef struct {
     ngx_http_request_t         *request;
     ngx_http_upstream_state_t  *state;
     ngx_uint_t                  saved;
+    ngx_str_t                   server_name;
     ngx_str_t                   values[NGX_HTTP_EXTRA_SSL_VARIABLES];
 } ngx_http_extra_variables_ctx_t;
 
@@ -788,14 +789,14 @@ ngx_http_extra_variables_create_ctx(ngx_http_request_t *r)
     ngx_pool_cleanup_t              *cln;
     ngx_http_extra_variables_ctx_t  *ctx;
 
-    cln = ngx_pool_cleanup_add(r->pool, sizeof(*ctx));
+    cln = ngx_pool_cleanup_add(r->pool, sizeof(ngx_http_extra_variables_ctx_t));
     if (cln == NULL) {
         return NULL;
     }
 
     cln->handler = ngx_http_extra_variables_cleanup;
     ctx = cln->data;
-    ngx_memzero(ctx, sizeof(*ctx));
+    ngx_memzero(ctx, sizeof(ngx_http_extra_variables_ctx_t));
     ctx->request = r;
     ngx_http_set_ctx(r, ctx, ngx_http_extra_variables_module);
 
@@ -888,10 +889,11 @@ static ngx_int_t
 ngx_http_extra_variables_ssl_value(ngx_http_request_t *r,
     ngx_connection_t *c, ngx_uint_t field, ngx_str_t *value)
 {
-    long         result;
-    u_char      *p;
-    ngx_str_t   *name;
-    const char  *text;
+    long                             result;
+    u_char                          *p;
+    ngx_str_t                       *name, *saved;
+    const char                      *text;
+    ngx_http_extra_variables_ctx_t  *ctx;
 
     switch (field) {
     case NGX_HTTP_EXTRA_SSL_SERVER_NAME:
@@ -901,14 +903,31 @@ ngx_http_extra_variables_ssl_value(ngx_http_request_t *r,
             return NGX_DECLINED;
         }
 
-        value->data = ngx_pnalloc(r->pool, name->len);
-        if (value->data == NULL) {
-            return NGX_ERROR;
+        ctx = ngx_http_extra_variables_get_ctx(r);
+        if (ctx == NULL) {
+            ctx = ngx_http_extra_variables_create_ctx(r);
+            if (ctx == NULL) {
+                return NGX_ERROR;
+            }
         }
 
-        value->len = name->len;
-        ngx_memcpy(value->data, name->data, name->len);
+        /* The connection pool may be destroyed before the log phase. */
+        saved = &ctx->server_name;
 
+        if (saved->data == NULL || saved->len != name->len
+            || ngx_memcmp(saved->data, name->data, name->len) != 0)
+        {
+            p = ngx_pnalloc(r->pool, name->len);
+            if (p == NULL) {
+                return NGX_ERROR;
+            }
+
+            ngx_memcpy(p, name->data, name->len);
+            saved->len = name->len;
+            saved->data = p;
+        }
+
+        *value = *saved;
         return NGX_OK;
 
     case NGX_HTTP_EXTRA_SSL_SESSION_REUSED:
@@ -1025,7 +1044,7 @@ ngx_http_extra_variables_ssl_name(ngx_http_request_t *r, ngx_http_upstream_t *u)
     }
 
     len = ngx_strlen(text);
-    name = ngx_pnalloc(c->pool, sizeof(ngx_str_t) + len);
+    name = ngx_palloc(c->pool, sizeof(ngx_str_t) + len);
     if (name == NULL) {
         return;
     }
@@ -2090,30 +2109,35 @@ ngx_http_extra_variable_upstream_tries(ngx_http_request_t *r,
     ngx_uint_t                  i, count;
     ngx_http_upstream_state_t  *state;
 
-    if (r->upstream_states == NULL || r->upstream_states->nelts == 0) {
-        v->data = (u_char *) "0";
-        v->len = 1;
-        v->valid = 1;
-        v->no_cacheable = 0;
-        v->not_found = 0;
-        return NGX_OK;
-    }
-
     count = 0;
-    state = r->upstream_states->elts;
 
-    for (i = 0; i < r->upstream_states->nelts; i++) {
-        if (state[i].peer) {
-            count++;
+    if (r->upstream_states) {
+        state = r->upstream_states->elts;
+
+        for (i = 0; i < r->upstream_states->nelts; i++) {
+            if (state[i].peer) {
+                count++;
+            }
         }
     }
 
-    v->data = ngx_pnalloc(r->pool, NGX_INT_T_LEN);
-    if (v->data == NULL) {
-        return NGX_ERROR;
+    if (count == 0) {
+        v->data = (u_char *) "0";
+        v->len = 1;
+
+    } else if (count == 1) {
+        v->data = (u_char *) "1";
+        v->len = 1;
+
+    } else {
+        v->data = ngx_pnalloc(r->pool, NGX_INT_T_LEN);
+        if (v->data == NULL) {
+            return NGX_ERROR;
+        }
+
+        v->len = ngx_sprintf(v->data, "%ui", count) - v->data;
     }
 
-    v->len = ngx_sprintf(v->data, "%ui", count) - v->data;
     v->valid = 1;
     v->no_cacheable = 0;
     v->not_found = 0;
